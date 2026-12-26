@@ -1,0 +1,329 @@
+{
+  "id": "lendloopRequests",
+  "name": "LendLoop 1 - Request notification",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "lendloop-notifications",
+        "responseMode": "responseNode",
+        "options": {
+          "rawBody": true
+        }
+      },
+      "id": "77545afb-4194-5cd1-ae76-20866717e9f3",
+      "name": "Webhook from Convex",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        0,
+        0
+      ],
+      "webhookId": "6d1cf1a4-6d3f-4f0e-9d0a-1e6f0d3b7c11"
+    },
+    {
+      "parameters": {
+        "jsCode": "// The signature covers the raw request body, so read it before any parsing.\nconst raw = (await this.helpers.getBinaryDataBuffer(0, 'data')).toString('utf8');\nconst headers = $input.first().json.headers;\nconst timestamp = headers['x-lendloop-timestamp'] ?? '';\nconst nonce = headers['x-lendloop-nonce'] ?? '';\nconst signature = headers['x-lendloop-signature'] ?? '';\nreturn [{ json: { raw, timestamp, nonce, signature, toSign: `${timestamp}.${nonce}.${raw}` } }];"
+      },
+      "id": "2fdd0166-a1c7-58f7-9275-ee4cc608939a",
+      "name": "Read raw body",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "action": "hmac",
+        "type": "SHA256",
+        "value": "={{ $json.toSign }}",
+        "dataPropertyName": "expected",
+        "encoding": "hex"
+      },
+      "id": "e855716b-72ff-57cf-871b-f276dd9db5a9",
+      "name": "Compute expected signature",
+      "type": "n8n-nodes-base.crypto",
+      "typeVersion": 2,
+      "position": [
+        440,
+        0
+      ],
+      "credentials": {
+        "crypto": {
+          "id": "lendloopConvexToN8n",
+          "name": "LendLoop: Convex to n8n"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Same rules as verifySignature() in convex/lib/hmac.ts.\nconst { raw, timestamp, nonce, signature, expected } = $input.first().json;\nconst fresh = /^\\d+$/.test(timestamp) && Math.abs(Date.now() - Number(timestamp)) <= 5 * 60 * 1000;\n\n// Compare every character, so timing does not reveal where a mismatch is.\nlet difference = signature.length ^ expected.length;\nfor (let i = 0; i < expected.length; i++) {\n  difference |= signature.charCodeAt(i) ^ expected.charCodeAt(i);\n}\n\nconst valid = nonce !== '' && fresh && difference === 0;\nreturn [{ json: valid ? { valid, nonce, payload: JSON.parse(raw) } : { valid } }];"
+      },
+      "id": "f00d6ec4-7d30-563a-8b16-59a104367986",
+      "name": "Verify signature and timestamp",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        660,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "c1",
+              "leftValue": "={{ $json.valid }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "8e094131-4974-50ea-bee1-42f56d23f926",
+      "name": "Valid?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        880,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "removeItemsSeenInPreviousExecutions",
+        "logic": "removeItemsWithAlreadySeenKeyValues",
+        "dedupeValue": "={{ $json.nonce }}",
+        "options": {
+          "historySize": 10000
+        }
+      },
+      "id": "3335c3bc-763b-5130-b58f-3fd2ca4dfffc",
+      "name": "Reject replayed nonce",
+      "type": "n8n-nodes-base.removeDuplicates",
+      "typeVersion": 2,
+      "position": [
+        1100,
+        -100
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const { eventKey, event, recipientName, toolName, startDate, endDate } = $input.first().json.payload;\nconst dates = startDate === endDate ? startDate : `${startDate} to ${endDate}`;\nconst messages = {\n  request_created: `Someone wants to borrow your ${toolName} (${dates}).`,\n  request_cancelled: `A request for your ${toolName} (${dates}) was cancelled.`,\n  request_approved: `Your request for ${toolName} (${dates}) was approved.`,\n  request_declined: `Your request for ${toolName} (${dates}) was declined.`,\n  request_returned: `Your loan of ${toolName} was marked as returned. Thank you!`,\n};\nif (!messages[event]) throw new Error(`Unknown event: ${event}`);\nreturn [{ json: { key: eventKey, recipientName, message: messages[event] } }];"
+      },
+      "id": "4a6114da-9c90-5cc7-8790-43154e5c7d98",
+      "name": "Build message",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1320,
+        -200
+      ]
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "lendloopSendMock",
+          "cachedResultName": "LendLoop - Send notification (mock)"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {}
+        },
+        "mode": "once",
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "id": "ddf797cb-19b8-5447-a5b6-68296b7ffab9",
+      "name": "Send notification",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        1540,
+        -200
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "{\"ok\": true}",
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "id": "0b202c94-a6a3-5c11-b765-aa783c3b82b4",
+      "name": "Respond 200",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        1760,
+        -200
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "{\"error\": \"replayed request\"}",
+        "options": {
+          "responseCode": 409
+        }
+      },
+      "id": "9cc7886e-718a-5480-bbfc-f0027ea08946",
+      "name": "Respond 409",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        1320,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "{\"error\": \"invalid signature\"}",
+        "options": {
+          "responseCode": 401
+        }
+      },
+      "id": "bda8c028-7c75-50be-8940-daa41d0687a4",
+      "name": "Respond 401",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        1100,
+        120
+      ]
+    }
+  ],
+  "connections": {
+    "Webhook from Convex": {
+      "main": [
+        [
+          {
+            "node": "Read raw body",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read raw body": {
+      "main": [
+        [
+          {
+            "node": "Compute expected signature",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Compute expected signature": {
+      "main": [
+        [
+          {
+            "node": "Verify signature and timestamp",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Verify signature and timestamp": {
+      "main": [
+        [
+          {
+            "node": "Valid?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Valid?": {
+      "main": [
+        [
+          {
+            "node": "Reject replayed nonce",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond 401",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Reject replayed nonce": {
+      "main": [
+        [
+          {
+            "node": "Build message",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond 409",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build message": {
+      "main": [
+        [
+          {
+            "node": "Send notification",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send notification": {
+      "main": [
+        [
+          {
+            "node": "Respond 200",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "errorWorkflow": "lendloopErrors"
+  },
+  "active": false,
+  "pinData": {}
+}

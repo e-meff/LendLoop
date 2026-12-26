@@ -1,0 +1,34 @@
+# n8n only. Start with: npm run n8n:up  (reads .env.local)
+name: lendloop
+
+services:
+  n8n:
+    image: n8nio/n8n:3.7.6
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${N8N_PORT:-5678}:5678" # never exposed to the network
+    environment:
+      # Non-secret settings only. HMAC secrets live in n8n credentials.
+      CONVEX_SITE_URL: ${N8N_CONVEX_SITE_URL:-http://host.docker.internal:3211}
+      N8N_BLOCK_ENV_ACCESS_IN_NODE: "false" # lets workflows read CONVEX_SITE_URL
+      N8N_WEBHOOK_URL: http://localhost:${N8N_PORT:-5678}/
+      GENERIC_TIMEZONE: ${APP_TIMEZONE:-UTC} # "09:00" means 09:00 in the neighborhood
+      TZ: ${APP_TIMEZONE:-UTC}
+      EXECUTIONS_DATA_PRUNE: "true"
+      EXECUTIONS_DATA_MAX_AGE: "168" # hours; run data contains names
+      N8N_DIAGNOSTICS_ENABLED: "false"
+      N8N_VERSION_NOTIFICATIONS_ENABLED: "false"
+      N8N_TEMPLATES_ENABLED: "false"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - n8n_data:/home/node/.n8n
+      - ./n8n/workflows:/workflows:ro
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:5678/healthz"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+
+volumes:
+  n8n_data:

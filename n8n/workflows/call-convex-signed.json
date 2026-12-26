@@ -1,0 +1,245 @@
+{
+  "id": "lendloopCallConvex",
+  "name": "LendLoop - Call Convex (signed)",
+  "nodes": [
+    {
+      "parameters": {
+        "inputSource": "passthrough"
+      },
+      "id": "5dec7a75-f7c8-5b50-a31f-f04df5c3aabb",
+      "name": "Input: path and body",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "action": "generate",
+        "dataPropertyName": "nonce",
+        "encodingType": "uuid"
+      },
+      "id": "eeb049f5-a872-59c6-87cd-2aba11ea43d1",
+      "name": "New nonce",
+      "type": "n8n-nodes-base.crypto",
+      "typeVersion": 2,
+      "position": [
+        220,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "f0",
+              "name": "path",
+              "value": "={{ $json.path }}",
+              "type": "string"
+            },
+            {
+              "id": "f1",
+              "name": "nonce",
+              "value": "={{ $json.nonce }}",
+              "type": "string"
+            },
+            {
+              "id": "f2",
+              "name": "timestamp",
+              "value": "={{ String(Date.now()) }}",
+              "type": "string"
+            },
+            {
+              "id": "f3",
+              "name": "rawBody",
+              "value": "={{ JSON.stringify($json.body) }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "9e5f54ba-08f7-5f02-b6ae-8cf60a97cbac",
+      "name": "Prepare text to sign",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        440,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "f0",
+              "name": "path",
+              "value": "={{ $json.path }}",
+              "type": "string"
+            },
+            {
+              "id": "f1",
+              "name": "nonce",
+              "value": "={{ $json.nonce }}",
+              "type": "string"
+            },
+            {
+              "id": "f2",
+              "name": "timestamp",
+              "value": "={{ $json.timestamp }}",
+              "type": "string"
+            },
+            {
+              "id": "f3",
+              "name": "rawBody",
+              "value": "={{ $json.rawBody }}",
+              "type": "string"
+            },
+            {
+              "id": "f4",
+              "name": "toSign",
+              "value": "={{ $json.timestamp }}.{{ $json.nonce }}.{{ $json.rawBody }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "7f7d8a2a-6c2e-51f9-9fc0-18bd216135c0",
+      "name": "Join text to sign",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        660,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "action": "hmac",
+        "type": "SHA256",
+        "value": "={{ $json.toSign }}",
+        "dataPropertyName": "signature",
+        "encoding": "hex"
+      },
+      "id": "2a831dcb-1d8f-55b4-8799-f0f75d8e5b6d",
+      "name": "Sign",
+      "type": "n8n-nodes-base.crypto",
+      "typeVersion": 2,
+      "position": [
+        880,
+        0
+      ],
+      "credentials": {
+        "crypto": {
+          "id": "lendloopN8nToConvex",
+          "name": "LendLoop: n8n to Convex"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.CONVEX_SITE_URL }}{{ $json.path }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "x-lendloop-timestamp",
+              "value": "={{ $json.timestamp }}"
+            },
+            {
+              "name": "x-lendloop-nonce",
+              "value": "={{ $json.nonce }}"
+            },
+            {
+              "name": "x-lendloop-signature",
+              "value": "={{ $json.signature }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "raw",
+        "rawContentType": "application/json",
+        "body": "={{ $json.rawBody }}",
+        "options": {
+          "timeout": 10000
+        }
+      },
+      "id": "acbef94d-68d6-55a1-9b39-5d10574ee414",
+      "name": "POST to Convex",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1100,
+        0
+      ]
+    }
+  ],
+  "connections": {
+    "Input: path and body": {
+      "main": [
+        [
+          {
+            "node": "New nonce",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "New nonce": {
+      "main": [
+        [
+          {
+            "node": "Prepare text to sign",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare text to sign": {
+      "main": [
+        [
+          {
+            "node": "Join text to sign",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Join text to sign": {
+      "main": [
+        [
+          {
+            "node": "Sign",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sign": {
+      "main": [
+        [
+          {
+            "node": "POST to Convex",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "active": false,
+  "pinData": {}
+}

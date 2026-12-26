@@ -1,0 +1,454 @@
+{
+  "id": "lendloopOverdue",
+  "name": "LendLoop 2 - Overdue reminders",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 9 * * *"
+            }
+          ]
+        }
+      },
+      "id": "e4f633b6-df1d-53bd-89be-e79b71d3e5d5",
+      "name": "Every day at 09:00",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "f0",
+              "name": "path",
+              "value": "/n8n/overdue-loans",
+              "type": "string"
+            },
+            {
+              "id": "f1",
+              "name": "body",
+              "value": "={{ {} }}",
+              "type": "object"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "ebdbbdad-b3cb-5974-98b7-aea2a1bc26e5",
+      "name": "Ask for overdue loans",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        220,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "lendloopCallConvex",
+          "cachedResultName": "LendLoop - Call Convex (signed)"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {}
+        },
+        "mode": "once",
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "id": "fa4db0ae-c8c1-5d1e-96be-f9b3012173e3",
+      "name": "Fetch from Convex",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        440,
+        0
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "fieldToSplitOut": "reminders",
+        "options": {}
+      },
+      "id": "9a3081e6-ba4f-5568-81ff-743c563ba0eb",
+      "name": "One item per reminder",
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1,
+      "position": [
+        660,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "batchSize": 1,
+        "options": {}
+      },
+      "id": "032c29b1-7090-5429-b686-ccfca2319ca8",
+      "name": "Loop over reminders",
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        880,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "f0",
+              "name": "key",
+              "value": "={{ $json.reminderKey }}",
+              "type": "string"
+            },
+            {
+              "id": "f1",
+              "name": "recipientName",
+              "value": "={{ $json.borrowerName }}",
+              "type": "string"
+            },
+            {
+              "id": "f2",
+              "name": "message",
+              "value": "=Your loan of {{ $json.toolName }} was due on {{ $json.dueDate }}. Please return it.",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "4917a7dd-d835-5827-bc5d-10bd9da524f0",
+      "name": "Build reminder",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1100,
+        120
+      ]
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "lendloopSendMock",
+          "cachedResultName": "LendLoop - Send notification (mock)"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {}
+        },
+        "mode": "once",
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "id": "29555d48-c080-5918-9f69-0a53c2886f81",
+      "name": "Send reminder",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        1320,
+        120
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "f0",
+              "name": "path",
+              "value": "/n8n/reminder-result",
+              "type": "string"
+            },
+            {
+              "id": "f1",
+              "name": "body",
+              "value": "={{ { reminderKey: $('Loop over reminders').item.json.reminderKey, status: 'sent' } }}",
+              "type": "object"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "34cc51ca-dfe8-5ada-82da-ff8423d46320",
+      "name": "Result: sent",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1540,
+        40
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "f0",
+              "name": "path",
+              "value": "/n8n/reminder-result",
+              "type": "string"
+            },
+            {
+              "id": "f1",
+              "name": "body",
+              "value": "={{ { reminderKey: $('Loop over reminders').item.json.reminderKey, status: 'failed', error: 'Sending failed, see n8n executions' } }}",
+              "type": "object"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "1b84f646-2091-5964-b446-f61006c08287",
+      "name": "Result: failed",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1540,
+        220
+      ]
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "lendloopCallConvex",
+          "cachedResultName": "LendLoop - Call Convex (signed)"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {}
+        },
+        "mode": "once",
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "id": "ac54cdad-5365-543c-a718-a816e1deef02",
+      "name": "Write status to Convex",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        1760,
+        120
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "c1",
+              "leftValue": "={{ $json.status ?? 'not saved' }}",
+              "rightValue": "sent",
+              "operator": {
+                "type": "string",
+                "operation": "notEquals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "97559534-41c8-5aed-989f-6a29a7ab6233",
+      "name": "Keep failures",
+      "type": "n8n-nodes-base.filter",
+      "typeVersion": 2.2,
+      "position": [
+        1100,
+        -160
+      ]
+    },
+    {
+      "parameters": {
+        "errorMessage": "={{ $input.all().length }} reminder(s) were not sent or not saved"
+      },
+      "id": "61f1395a-7ddb-5fe2-a49f-4453640d5405",
+      "name": "Fail the execution",
+      "type": "n8n-nodes-base.stopAndError",
+      "typeVersion": 1,
+      "position": [
+        1320,
+        -160
+      ]
+    }
+  ],
+  "connections": {
+    "Every day at 09:00": {
+      "main": [
+        [
+          {
+            "node": "Ask for overdue loans",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ask for overdue loans": {
+      "main": [
+        [
+          {
+            "node": "Fetch from Convex",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch from Convex": {
+      "main": [
+        [
+          {
+            "node": "One item per reminder",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "One item per reminder": {
+      "main": [
+        [
+          {
+            "node": "Loop over reminders",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Loop over reminders": {
+      "main": [
+        [
+          {
+            "node": "Keep failures",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Build reminder",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build reminder": {
+      "main": [
+        [
+          {
+            "node": "Send reminder",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send reminder": {
+      "main": [
+        [
+          {
+            "node": "Result: sent",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Result: failed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Result: sent": {
+      "main": [
+        [
+          {
+            "node": "Write status to Convex",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Result: failed": {
+      "main": [
+        [
+          {
+            "node": "Write status to Convex",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Write status to Convex": {
+      "main": [
+        [
+          {
+            "node": "Loop over reminders",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Keep failures": {
+      "main": [
+        [
+          {
+            "node": "Fail the execution",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "errorWorkflow": "lendloopErrors"
+  },
+  "active": false,
+  "pinData": {}
+}

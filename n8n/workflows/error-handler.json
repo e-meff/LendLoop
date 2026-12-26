@@ -1,0 +1,104 @@
+{
+  "id": "lendloopErrors",
+  "name": "LendLoop - Error handler",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "147d11dd-fb12-57c3-8842-2582e1f55dc2",
+      "name": "When a workflow fails",
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "f0",
+              "name": "path",
+              "value": "/n8n/workflow-errors",
+              "type": "string"
+            },
+            {
+              "id": "f1",
+              "name": "body",
+              "value": "={{ { executionId: String($json.execution?.id ?? `trigger-${Date.now()}`), workflowName: $json.workflow?.name ?? 'unknown', nodeName: $json.execution?.lastNodeExecuted ?? 'trigger', message: ($json.execution?.error?.message ?? $json.trigger?.error?.message ?? 'unknown error').slice(0, 300) } }}",
+              "type": "object"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "c3612d87-b583-5558-8bef-2f53686cfab6",
+      "name": "Keep only what we need",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        220,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "lendloopCallConvex",
+          "cachedResultName": "LendLoop - Call Convex (signed)"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {}
+        },
+        "mode": "once",
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "id": "a801f0fa-7eec-5686-ac72-11d745028c7b",
+      "name": "Report to Convex",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        440,
+        0
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    }
+  ],
+  "connections": {
+    "When a workflow fails": {
+      "main": [
+        [
+          {
+            "node": "Keep only what we need",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Keep only what we need": {
+      "main": [
+        [
+          {
+            "node": "Report to Convex",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "active": false,
+  "pinData": {}
+}
