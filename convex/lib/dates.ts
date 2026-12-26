@@ -24,11 +24,6 @@ export function dayInTimeZone(now: number, timeZone: string): string {
   return `${get("year")}-${get("month")}-${get("day")}`;
 }
 
-/** Today in the neighborhood's time zone. This is the only "today" the backend trusts. */
-export function serverToday(): string {
-  return dayInTimeZone(Date.now(), process.env.APP_TIMEZONE ?? "UTC");
-}
-
 /** Both ends are inclusive, so sharing a single day counts as an overlap. */
 export function rangesOverlap(a: DateRange, b: DateRange): boolean {
   return a.startDate <= b.endDate && b.startDate <= a.endDate;

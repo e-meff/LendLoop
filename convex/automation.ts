@@ -6,8 +6,8 @@ import {
   type MutationCtx,
 } from "./_generated/server";
 import { requireAdmin } from "./lib/auth";
-import { serverToday } from "./lib/dates";
 import { MAX_CLOCK_SKEW_MS } from "./lib/hmac";
+import { serverToday } from "./lib/today";
 
 /**
  * Stores a nonce, or returns false if it was used before. It runs in the same
@@ -88,14 +88,14 @@ export const recordReminder = internalMutation({
     if (event === null || event.type !== "overdue_reminder") {
       return "not_found" as const;
     }
-    if (event.status === "sent") return { duplicate: true };
+    if (event.status === "sent") return { duplicate: true, status: event.status };
     await ctx.db.patch("automationEvents", event._id, {
       status: args.status,
       error: args.error?.slice(0, 300),
       attempts: event.attempts + 1,
       updatedAt: Date.now(),
     });
-    return { duplicate: false };
+    return { duplicate: false, status: args.status };
   },
 });
 

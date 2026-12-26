@@ -133,9 +133,9 @@ describe("overdue reminders", () => {
     await approvedLoan(b);
     setToday("2026-03-13");
     const [{ reminderKey }] = (await overdue()).data.reminders;
-    expect((await writeBack(reminderKey, "sent")).data).toEqual({ duplicate: false });
-    expect((await writeBack(reminderKey, "sent")).data).toEqual({ duplicate: true });
-    expect((await writeBack(reminderKey, "failed")).data).toEqual({ duplicate: true });
+    expect((await writeBack(reminderKey, "sent")).data).toEqual({ duplicate: false, status: "sent" });
+    expect((await writeBack(reminderKey, "sent")).data).toEqual({ duplicate: true, status: "sent" });
+    expect((await writeBack(reminderKey, "failed")).data).toEqual({ duplicate: true, status: "sent" });
     expect(await reminders()).toMatchObject([{ status: "sent", attempts: 1 }]);
   });
 

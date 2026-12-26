@@ -15,6 +15,7 @@ import type * as lib_auth from "../lib/auth.js";
 import type * as lib_dates from "../lib/dates.js";
 import type * as lib_hmac from "../lib/hmac.js";
 import type * as lib_loans from "../lib/loans.js";
+import type * as lib_today from "../lib/today.js";
 import type * as loans from "../loans.js";
 import type * as notifications from "../notifications.js";
 import type * as tools from "../tools.js";
@@ -34,6 +35,7 @@ declare const fullApi: ApiFromModules<{
   "lib/dates": typeof lib_dates;
   "lib/hmac": typeof lib_hmac;
   "lib/loans": typeof lib_loans;
+  "lib/today": typeof lib_today;
   loans: typeof loans;
   notifications: typeof notifications;
   tools: typeof tools;

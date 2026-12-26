@@ -1,18 +1,16 @@
 import { defineConfig, globalIgnores } from "eslint/config";
+import convexPlugin from "@convex-dev/eslint-plugin";
 import nextVitals from "eslint-config-next/core-web-vitals";
 import nextTs from "eslint-config-next/typescript";
 
-const eslintConfig = defineConfig([
+export default defineConfig([
   ...nextVitals,
   ...nextTs,
-  // Override default ignores of eslint-config-next.
+  ...convexPlugin.configs.recommended,
   globalIgnores([
-    // Default ignores of eslint-config-next:
     ".next/**",
-    "out/**",
-    "build/**",
+    ".convex/**",
+    "convex/_generated/**",
     "next-env.d.ts",
   ]),
 ]);
-
-export default eslintConfig;

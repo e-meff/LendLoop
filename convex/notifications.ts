@@ -3,6 +3,7 @@ import { type Infer, v } from "convex/values";
 import { internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import {
+  env,
   internalAction,
   internalMutation,
   internalQuery,
@@ -76,15 +77,10 @@ export const deliver = internalAction({
 
     let error: string | undefined;
     try {
-      const url = process.env.N8N_WEBHOOK_URL;
-      const secret = process.env.CONVEX_TO_N8N_SECRET;
-      if (!url || !secret) {
-        throw new Error("N8N_WEBHOOK_URL or CONVEX_TO_N8N_SECRET is not set");
-      }
       const body = JSON.stringify(payload);
-      const response = await fetch(url, {
+      const response = await fetch(env.N8N_WEBHOOK_URL, {
         method: "POST",
-        headers: await signedHeaders(secret, body), // new timestamp and nonce per attempt
+        headers: await signedHeaders(env.CONVEX_TO_N8N_SECRET, body), // new timestamp and nonce per attempt
         body,
         signal: AbortSignal.timeout(10_000),
       });

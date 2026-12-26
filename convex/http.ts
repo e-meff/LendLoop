@@ -1,7 +1,7 @@
 // n8n -> Convex. Every route is POST and must carry a valid HMAC signature.
 import { httpRouter } from "convex/server";
 import { internal } from "./_generated/api";
-import { type ActionCtx, httpAction } from "./_generated/server";
+import { type ActionCtx, env, httpAction } from "./_generated/server";
 import { verifySignature } from "./lib/hmac";
 
 type Body = Record<string, unknown>;
@@ -18,13 +18,12 @@ function signedRoute(
   handler: (ctx: ActionCtx, nonce: string, body: Body) => Promise<Outcome>,
 ) {
   return httpAction(async (ctx, request) => {
-    const secret = process.env.N8N_TO_CONVEX_SECRET;
-    if (!secret) {
-      console.error("N8N_TO_CONVEX_SECRET is not set");
-      return json(500, { error: "server not configured" });
-    }
     const rawBody = await request.text();
-    const check = await verifySignature(secret, request.headers, rawBody);
+    const check = await verifySignature(
+      env.N8N_TO_CONVEX_SECRET,
+      request.headers,
+      rawBody,
+    );
     if (!check.ok) return json(401, { error: check.reason });
 
     let body: unknown;

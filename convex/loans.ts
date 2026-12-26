@@ -2,8 +2,9 @@ import { ConvexError, v } from "convex/values";
 import type { Doc, Id } from "./_generated/dataModel";
 import { mutation, query, type QueryCtx } from "./_generated/server";
 import { requireAdmin, requireUser } from "./lib/auth";
-import { assertBookableRange, rangesOverlap, serverToday } from "./lib/dates";
+import { assertBookableRange, rangesOverlap } from "./lib/dates";
 import { applyAction, assertNoConflict, loadForAction } from "./lib/loans";
+import { serverToday } from "./lib/today";
 import { queueNotification } from "./notifications";
 
 const MAX_LOANS = 200;

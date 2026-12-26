@@ -21,6 +21,7 @@ export const drill = {
 /** A backend with a lender, two borrowers and an admin. "Now" is noon on TODAY. */
 export async function setup() {
   vi.useFakeTimers();
+  vi.stubEnv("APP_TIMEZONE", "UTC");
   setToday(TODAY);
   const t = convexTest(schema, modules);
   const signIn = async (name: string) => {
